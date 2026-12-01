@@ -1,0 +1,6 @@
+{
+  "name": "DX-Pixel: Tuğla Kırma",
+  "description": "200 FPS fizik motorlu, 2 kişilik 3 boyutlu modern arena tuğla kırma oyunu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1022" />
+      <stop offset="55%" stop-color="#131D3D" />
+      <stop offset="100%" stop-color="#1E1B4B" />
+    </linearGradient>
+    <radialGradient id="ballGrad" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#E0F7FA" />
+      <stop offset="45%" stop-color="#00E5FF" />
+      <stop offset="100%" stop-color="#2979FF" />
+    </radialGradient>
+    <linearGradient id="paddleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="50%" stop-color="#E2E8F0" />
+      <stop offset="100%" stop-color="#FF7A00" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="104" fill="url(#bgGrad)" />
+  <rect x="18" y="18" width="476" height="476" rx="90" fill="none" stroke="#00E5FF" stroke-opacity="0.28" stroke-width="6" />
+
+  <!-- Top Row Bricks -->
+  <rect x="76" y="96" width="110" height="42" rx="10" fill="#FF2A6D" />
+  <rect x="201" y="96" width="110" height="42" rx="10" fill="#FF7A00" />
+  <rect x="326" y="96" width="110" height="42" rx="10" fill="#FFE600" />
+
+  <!-- Second Row Bricks -->
+  <rect x="76" y="154" width="110" height="42" rx="10" fill="#00E676" />
+  <rect x="201" y="154" width="110" height="42" rx="10" fill="#00E5FF" />
+  <rect x="326" y="154" width="110" height="42" rx="10" fill="#D500F9" />
+
+  <!-- Orbital Ring & Energy Sphere -->
+  <ellipse cx="256" cy="276" rx="76" ry="26" transform="rotate(-18 256 276)" fill="none" stroke="#00E5FF" stroke-opacity="0.65" stroke-width="10" />
+  <circle cx="256" cy="276" r="46" fill="url(#ballGrad)" />
+  <circle cx="240" cy="260" r="12" fill="#FFFFFF" fill-opacity="0.7" />
+
+  <!-- 3D Paddle -->
+  <rect x="116" y="376" width="280" height="36" rx="18" fill="url(#paddleGrad)" />
+  <rect x="156" y="384" width="200" height="10" rx="5" fill="#0F172A" fill-opacity="0.35" />
+</svg>
