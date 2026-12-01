@@ -21,6 +21,7 @@ import { Arena3D } from './components/Arena3D';
 import { GameOverlays } from './components/GameOverlays';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAAutoPromptOverlay, PWAInstallButton } from './components/PWAInstallPrompt';
+import { useIsMobile } from './hooks/useIsMobile';
 import {
   loadBallSkin,
   loadCameraPreset,
@@ -36,7 +37,7 @@ import {
   saveTheme,
 } from './game/storage';
 import { soundEngine } from './audio/soundEngine';
-import { ChevronDown, ChevronUp, Heart, Home, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, ChevronUp, Crosshair, Heart, Home, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 
 function renderBuffSummary(buffs: ActiveBuffs): Array<{ label: string; sec: number; color: string }> {
   const list: Array<{ label: string; sec: number; color: string }> = [];
@@ -59,19 +60,24 @@ const SKIN_OPTIONS = Object.values(BALL_SKINS);
 const THEME_OPTIONS = Object.values(GAME_THEMES);
 
 export default function App() {
+  const isMobile = useIsMobile();
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
   const [mode, setMode] = useState<GameMode>('CAMPAIGN');
   const [playerCount, setPlayerCount] = useState<PlayerCount>(() => loadPlayerCount());
+  const effectivePlayerCount: PlayerCount = isMobile ? 1 : playerCount;
   const [p1BallSkin, setP1BallSkin] = useState<BallSkinId>(() => loadBallSkin(1));
   const [p2BallSkin, setP2BallSkin] = useState<BallSkinId>(() => loadBallSkin(2));
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme());
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>(() => loadCameraPreset());
   const [renderQuality, setRenderQuality] = useState<RenderQuality>(() => loadRenderQuality());
-  const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
+  const [dockCollapsed, setDockCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
+  );
 
   const [currentLevel, setCurrentLevel] = useState<number>(1);
   const [runToken, setRunToken] = useState<number>(1);
   const [levelToken, setLevelToken] = useState<number>(0);
+  const [fireToken, setFireToken] = useState<number>(0);
 
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
   const [highScores, setHighScores] = useState<HighScoreEntry[]>(() =>
@@ -120,7 +126,16 @@ export default function App() {
     refreshScores(nextMode);
   };
 
+  // Reset arena cleanly if viewport transitions between mobile (1P forced) and desktop
+  useEffect(() => {
+    setRunToken((t) => t + 1);
+    if (isMobile) {
+      setDockCollapsed(true);
+    }
+  }, [isMobile]);
+
   const handleSelectPlayerCount = (count: PlayerCount) => {
+    if (isMobile) return;
     setPlayerCount(count);
     savePlayerCount(count);
     setRunToken((t) => t + 1);
@@ -250,12 +265,13 @@ export default function App() {
   );
 
   const handleSaveHighScore = (name: string) => {
-    const total = playerCount === 2 ? resultInfo.p1Score + resultInfo.p2Score : resultInfo.p1Score;
+    const total =
+      effectivePlayerCount === 2 ? resultInfo.p1Score + resultInfo.p2Score : resultInfo.p1Score;
     const updated = saveHighScore({
       name,
       score: total,
       mode,
-      playerCount,
+      playerCount: effectivePlayerCount,
       levelReached: currentLevel,
       wonCampaign: gameState === 'VICTORY',
     });
@@ -280,13 +296,13 @@ export default function App() {
   const p2Buffs = renderBuffSummary(hud.p2.buffs);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#090D16] text-slate-100">
+    <div className="relative h-dvh w-screen overflow-hidden bg-[#090D16] text-slate-100">
       {/* Isolated Full-Viewport 3D WebGL Canvas */}
       <div className="absolute inset-0 z-0">
         <Arena3D
           gameState={gameState}
           mode={mode}
-          playerCount={playerCount}
+          playerCount={effectivePlayerCount}
           p1BallSkin={p1BallSkin}
           p2BallSkin={p2BallSkin}
           theme={theme}
@@ -295,6 +311,7 @@ export default function App() {
           currentLevel={currentLevel}
           runToken={runToken}
           levelToken={levelToken}
+          fireToken={fireToken}
           onHudUpdate={setHud}
           onLevelClear={handleLevelClear}
           onVictory={handleVictory}
@@ -304,34 +321,42 @@ export default function App() {
       </div>
 
       {/* Top Unobtrusive Floating HUD */}
-      <header className="pointer-events-none absolute top-3 left-3 right-3 z-10 flex items-start justify-between gap-3">
+      <header className="pointer-events-none absolute top-0 left-2.5 right-2.5 sm:left-3 sm:right-3 pt-[max(0.65rem,env(safe-area-inset-top))] z-10 flex items-start justify-between gap-2 sm:gap-3">
         {/* Player 1 Telemetry Card */}
-        <div className="hud-surface pointer-events-auto rounded-xl px-3.5 py-2 min-w-[175px]">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-bold text-cyan-400">
-              {playerCount === 2 ? '1. OYUNCU (ALT)' : 'OYUNCU'}
+        <div className="hud-surface pointer-events-auto rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 min-w-0 sm:min-w-[175px]">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <span className="text-[11px] sm:text-xs font-bold text-cyan-400 whitespace-nowrap">
+              {effectivePlayerCount === 2 ? '1. OYUNCU' : 'OYUNCU'}
             </span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1">
               {Array.from({ length: Math.max(LIVES_PER_LEVEL, hud.p1.lives) }).map((_, i) => (
                 <Heart
                   key={i}
-                  className={`h-3.5 w-3.5 ${
+                  className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${
                     i < hud.p1.lives ? 'fill-rose-500 text-rose-500' : 'text-slate-700'
                   }`}
                 />
               ))}
             </div>
           </div>
-          <div className="mt-0.5 flex items-baseline justify-between gap-3">
-            <span className="font-mono-num text-lg font-bold text-white">
+          <div className="mt-0.5 flex items-baseline justify-between gap-2 sm:gap-3">
+            <span className="font-mono-num text-base sm:text-lg font-bold text-white">
               {hud.p1.score.toLocaleString('tr-TR')}
             </span>
-            <span className="text-[11px] text-slate-400">
-              {hud.p1.eliminated ? 'Elendi' : hud.p1.hasStuckBall && gameState === 'PLAYING' ? 'Space / Tık' : 'A · D / Fare'}
+            <span className="text-[10px] sm:text-[11px] text-slate-400 truncate">
+              {hud.p1.eliminated
+                ? 'Elendi'
+                : hud.p1.hasStuckBall && gameState === 'PLAYING'
+                  ? isMobile
+                    ? 'Dokun'
+                    : 'Space / Tık'
+                  : isMobile
+                    ? 'Sürükle'
+                    : 'A · D / Fare'}
             </span>
           </div>
           {p1Buffs.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-2 text-[10px] font-mono-num font-bold">
+            <div className="mt-1 flex flex-wrap gap-1.5 sm:gap-2 text-[10px] font-mono-num font-bold">
               {p1Buffs.map((b) => (
                 <span key={b.label} style={{ color: b.color }}>
                   {b.label} {b.sec}s
@@ -341,7 +366,17 @@ export default function App() {
           )}
         </div>
 
-        {/* Center Level & 200 FPS Readout */}
+        {/* Compact Mobile Center Readout */}
+        <div className="hud-surface pointer-events-auto flex md:hidden flex-col items-center rounded-xl px-2.5 py-1.5 text-center">
+          <div className="font-display text-[11px] font-bold text-white whitespace-nowrap">
+            {mode === 'CAMPAIGN' ? `Sv ${hud.level}/${TOTAL_CAMPAIGN_LEVELS}` : `Dalga ${hud.level}`}
+          </div>
+          <div className="font-mono-num text-[10px] font-semibold text-cyan-400 whitespace-nowrap">
+            {hud.bricksLeft} Tuğla · {hud.renderFps} FPS
+          </div>
+        </div>
+
+        {/* Desktop Center Level & 2K / FPS Readout */}
         <div className="hud-surface pointer-events-auto hidden md:flex items-center gap-4 rounded-xl px-4 py-2 text-xs">
           <div>
             <div className="font-display font-bold text-white">
@@ -371,8 +406,8 @@ export default function App() {
           </div>
         </div>
 
-        {/* Right: Player 2 Telemetry Card (in 2P) OR Quick Actions (in 1P) */}
-        {playerCount === 2 ? (
+        {/* Right: Player 2 Telemetry Card (desktop 2P) OR Best Score + Mobile Pause */}
+        {effectivePlayerCount === 2 ? (
           <div className="hud-surface pointer-events-auto rounded-xl px-3.5 py-2 min-w-[175px]">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-bold text-orange-400">2. OYUNCU (ÜST)</span>
@@ -406,22 +441,53 @@ export default function App() {
             )}
           </div>
         ) : (
-          <div className="hud-surface pointer-events-auto rounded-xl px-3.5 py-2 text-right min-w-[140px]">
-            <div className="text-[11px] text-slate-400">En Yüksek Skor</div>
-            <div className="font-mono-num text-lg font-bold text-amber-400">
-              {Math.max(
-                highScores[0]?.score ?? 0,
-                hud.p1.score,
-              ).toLocaleString('tr-TR')}
+          <div className="hud-surface pointer-events-auto flex items-center gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-right">
+            <div>
+              <div className="text-[10px] sm:text-[11px] text-slate-400 whitespace-nowrap">Rekor</div>
+              <div className="font-mono-num text-sm sm:text-lg font-bold text-amber-400">
+                {Math.max(
+                  highScores[0]?.score ?? 0,
+                  hud.p1.score,
+                ).toLocaleString('tr-TR')}
+              </div>
             </div>
+            {isMobile && (gameState === 'PLAYING' || gameState === 'PAUSED') && (
+              <button
+                type="button"
+                onClick={handleTogglePause}
+                aria-label={gameState === 'PAUSED' ? 'Devam et' : 'Duraklat'}
+                className="rounded-lg border border-slate-700 bg-slate-900 p-2 text-slate-200"
+              >
+                {gameState === 'PAUSED' ? (
+                  <Play className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <Pause className="h-4 w-4 text-amber-400" />
+                )}
+              </button>
+            )}
           </div>
         )}
       </header>
 
+      {/* Mobile Floating Launch / Fire Button */}
+      {isMobile &&
+        gameState === 'PLAYING' &&
+        !hud.p1.eliminated &&
+        (hud.p1.hasStuckBall || hud.p1.buffs.laserRemaining > 0) && (
+          <button
+            type="button"
+            onClick={() => setFireToken((t) => t + 1)}
+            className="hud-btn fixed right-3 bottom-[max(4.2rem,calc(env(safe-area-inset-bottom)+3.5rem))] z-10 inline-flex items-center gap-1.5 rounded-2xl border border-cyan-300/60 bg-cyan-400 px-4 py-3 font-display text-xs font-extrabold text-slate-950 shadow-lg"
+          >
+            <Crosshair className="h-4 w-4" />
+            <span>{hud.p1.hasStuckBall ? 'FIRLAT' : 'ATEŞ'}</span>
+          </button>
+        )}
+
       {/* Collapsible Unified Bottom Control Dock */}
       {gameState !== 'TITLE_MENU' && (
         <div
-          className="fixed bottom-4 left-1/2 z-10 -translate-x-1/2 flex flex-col items-center max-w-[94vw]"
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 flex flex-col items-center max-w-[95vw]"
         >
           <button
             type="button"
@@ -431,22 +497,22 @@ export default function App() {
             {dockCollapsed ? (
               <>
                 <ChevronUp className="h-3.5 w-3.5" />
-                <span>Kontrolleri Göster</span>
+                <span>{isMobile ? 'Ayarlar' : 'Kontrolleri Göster'}</span>
               </>
             ) : (
               <>
                 <ChevronDown className="h-3.5 w-3.5" />
-                <span>Kontrolleri Gizle</span>
+                <span>{isMobile ? 'Gizle' : 'Kontrolleri Gizle'}</span>
               </>
             )}
           </button>
 
           {!dockCollapsed && (
-            <div className="hud-surface flex flex-wrap items-center justify-center gap-3 rounded-2xl px-4 py-2 text-xs">
+            <div className="hud-surface flex flex-wrap items-center justify-center gap-2 sm:gap-3 rounded-2xl px-3 py-2 sm:px-4 text-xs">
               {/* P1 Ball Skin */}
               <label className="flex items-center gap-1.5 text-slate-300">
                 <span className="text-[11px] font-semibold text-cyan-400 whitespace-nowrap">
-                  1P Top:
+                  {effectivePlayerCount === 2 ? '1P Top:' : 'Top:'}
                 </span>
                 <select
                   value={p1BallSkin}
@@ -461,8 +527,8 @@ export default function App() {
                 </select>
               </label>
 
-              {/* P2 Ball Skin (when 2P) */}
-              {playerCount === 2 && (
+              {/* P2 Ball Skin (desktop 2P only) */}
+              {effectivePlayerCount === 2 && (
                 <label className="flex items-center gap-1.5 text-slate-300">
                   <span className="text-[11px] font-semibold text-orange-400 whitespace-nowrap">
                     2P Top:
@@ -593,7 +659,8 @@ export default function App() {
       <GameOverlays
         gameState={gameState}
         mode={mode}
-        playerCount={playerCount}
+        playerCount={effectivePlayerCount}
+        isMobile={isMobile}
         p1BallSkin={p1BallSkin}
         p2BallSkin={p2BallSkin}
         theme={theme}

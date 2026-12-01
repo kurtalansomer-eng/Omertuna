@@ -61,6 +61,7 @@ interface Arena3DProps {
   currentLevel: number;
   runToken: number;
   levelToken: number;
+  fireToken?: number;
   onHudUpdate: (hud: HudSnapshot) => void;
   onLevelClear: (payload: {
     clearedLevel: number;
@@ -222,6 +223,7 @@ export const Arena3D: React.FC<Arena3DProps> = ({
   currentLevel,
   runToken,
   levelToken,
+  fireToken = 0,
   onHudUpdate,
   onLevelClear,
   onVictory,
@@ -230,6 +232,12 @@ export const Arena3D: React.FC<Arena3DProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const touchGestureRef = useRef<{ x: number; y: number; moved: boolean; lastTouchMs: number }>({
+    x: 0,
+    y: 0,
+    moved: false,
+    lastTouchMs: 0,
+  });
 
   const stateRef = useRef(gameState);
   const modeRef = useRef(mode);
@@ -337,10 +345,12 @@ export const Arena3D: React.FC<Arena3DProps> = ({
     roomEnv.dispose();
     pmremGenerator.dispose();
 
-    // 3. Camera
-    const camera = new THREE.PerspectiveCamera(44, initW / initH, 0.5, 180);
+    // 3. Camera (with mobile portrait aspect adaptation)
+    const initAspect = initW / initH;
+    const initFov = initAspect < 0.85 ? 52 : initAspect < 1.1 ? 47 : 44;
+    const camera = new THREE.PerspectiveCamera(initFov, initAspect, 0.5, 220);
     camera.position.set(0, 26.5, 23.5);
-    camera.lookAt(0, 0, -0.5);
+    camera.lookAt(0, 0, initAspect < 0.85 ? -1.4 : -0.4);
 
     // 4. Post-processing Pipeline (2K MSAA + Subtle Vivid UnrealBloom + OutputPass) on GPU
     let composer: EffectComposer | null = null;
@@ -1640,7 +1650,9 @@ export const Arena3D: React.FC<Arena3DProps> = ({
       if (!container) return;
       const w = container.clientWidth || 960;
       const h = container.clientHeight || 600;
-      camera.aspect = w / h;
+      const aspect = w / h;
+      camera.aspect = aspect;
+      camera.fov = aspect < 0.85 ? 52 : aspect < 1.1 ? 47 : 44;
       camera.updateProjectionMatrix();
       updateRenderQuality();
     };
@@ -1745,17 +1757,31 @@ export const Arena3D: React.FC<Arena3DProps> = ({
         p2BallLight.visible = false;
       }
 
-      // Smooth damped camera preset transitions
+      // Smooth damped camera preset transitions + mobile portrait full-arena framing
+      const aspect = camera.aspect || 1;
       const preset = cameraPresetRef.current;
-      const targetCamY = preset === 'OVERHEAD' ? 37.5 : preset === 'LOW_ANGLE' ? 18.5 : 26.5;
-      const targetCamZ = preset === 'OVERHEAD' ? 7.5 : preset === 'LOW_ANGLE' ? 27.5 : 23.5;
+      const baseCamY = preset === 'OVERHEAD' ? 37.5 : preset === 'LOW_ANGLE' ? 18.5 : 26.5;
+      const baseCamZ = preset === 'OVERHEAD' ? 7.5 : preset === 'LOW_ANGLE' ? 27.5 : 23.5;
+
+      let fitScale = 1;
+      if (aspect < 1.15) {
+        const tanHalfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const tanHalfH = Math.max(0.15, tanHalfV * aspect);
+        const neededDist = 12.6 / tanHalfH;
+        const baseDist = Math.hypot(baseCamY, baseCamZ);
+        fitScale = clamp(neededDist / baseDist, 1, 2.05);
+      }
+
+      const targetCamY = baseCamY * fitScale;
+      const targetCamZ = baseCamZ * fitScale;
+      const lookZ = aspect < 0.85 ? -1.4 : -0.4;
       const shakeX = sim.shakeTimer > 0 ? (Math.random() - 0.5) * 0.24 : 0;
       const shakeZ = sim.shakeTimer > 0 ? (Math.random() - 0.5) * 0.24 : 0;
 
       camera.position.x = THREE.MathUtils.damp(camera.position.x, shakeX, 14, frameDt);
       camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamY, 7, frameDt);
       camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamZ + shakeZ, 7, frameDt);
-      camera.lookAt(0, 0, -0.4);
+      camera.lookAt(0, 0, lookZ);
 
       if (composer && !isSoftwareGl) {
         composer.render();
@@ -1825,6 +1851,11 @@ export const Arena3D: React.FC<Arena3DProps> = ({
     engineApiRef.current?.updateRenderQuality();
   }, [renderQuality]);
 
+  useEffect(() => {
+    if (fireToken === 0) return;
+    engineApiRef.current?.triggerP1Action();
+  }, [fireToken]);
+
   if (webglError) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-[#090D16] p-6 text-center">
@@ -1840,13 +1871,38 @@ export const Arena3D: React.FC<Arena3DProps> = ({
     <div
       ref={mountRef}
       onMouseMove={(e) => engineApiRef.current?.steerP1WithPointer(e.clientX, e.clientY)}
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        if (!t) return;
+        touchGestureRef.current = {
+          x: t.clientX,
+          y: t.clientY,
+          moved: false,
+          lastTouchMs: performance.now(),
+        };
+        engineApiRef.current?.steerP1WithPointer(t.clientX, t.clientY);
+      }}
       onTouchMove={(e) => {
-        if (e.touches[0]) {
-          engineApiRef.current?.steerP1WithPointer(e.touches[0].clientX, e.touches[0].clientY);
+        const t = e.touches[0];
+        if (!t) return;
+        const g = touchGestureRef.current;
+        if (Math.hypot(t.clientX - g.x, t.clientY - g.y) > 12) {
+          g.moved = true;
+        }
+        engineApiRef.current?.steerP1WithPointer(t.clientX, t.clientY);
+      }}
+      onTouchEnd={() => {
+        const g = touchGestureRef.current;
+        g.lastTouchMs = performance.now();
+        if (!g.moved) {
+          engineApiRef.current?.triggerP1Action();
         }
       }}
-      onClick={() => engineApiRef.current?.triggerP1Action()}
-      className="h-full w-full"
+      onClick={() => {
+        if (performance.now() - touchGestureRef.current.lastTouchMs < 400) return;
+        engineApiRef.current?.triggerP1Action();
+      }}
+      className="h-full w-full touch-none"
       aria-label="3 boyutlu tuğla kırma oyun arenası"
     />
   );

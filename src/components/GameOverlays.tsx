@@ -18,6 +18,7 @@ interface GameOverlaysProps {
   gameState: GameState;
   mode: GameMode;
   playerCount: PlayerCount;
+  isMobile: boolean;
   p1BallSkin: BallSkinId;
   p2BallSkin: BallSkinId;
   theme: ThemeId;
@@ -47,6 +48,7 @@ export const GameOverlays: React.FC<GameOverlaysProps> = ({
   gameState,
   mode,
   playerCount,
+  isMobile,
   p1BallSkin,
   p2BallSkin,
   theme,
@@ -93,50 +95,52 @@ export const GameOverlays: React.FC<GameOverlaysProps> = ({
         : 'Berabere';
 
   return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#060912]/80 p-4">
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#060912]/80 p-3 sm:p-4">
       {gameState === 'TITLE_MENU' && (
-        <div className="hud-surface w-full max-w-2xl rounded-2xl p-6 sm:p-7 text-center">
+        <div className="hud-surface w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-7 text-center">
           <div className="mb-1 flex items-center justify-center gap-2 text-xs font-medium text-cyan-300">
             <span>2K UHD 3D</span>
             <span aria-hidden="true">·</span>
             <span>200 Hz Fizik</span>
           </div>
 
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+          <h2 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
             KİNETİK ARENA 3D
           </h2>
-          <p className="mt-1.5 text-sm text-slate-300">
+          <p className="mt-1 text-xs sm:text-sm text-slate-300">
             Her seviyede {LIVES_PER_LEVEL} can hakkı · Artan zorluk · Tüm tuğlaları kır ve kazan.
           </p>
 
-          {/* Player Count & Campaign Mode selectors */}
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/80 p-1 border border-slate-800">
-              <button
-                type="button"
-                onClick={() => onSelectPlayerCount(2)}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  playerCount === 2
-                    ? 'bg-cyan-500 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Users className="h-3.5 w-3.5" />
-                <span>2 Kişilik</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectPlayerCount(1)}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  playerCount === 1
-                    ? 'bg-cyan-500 text-slate-950'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <User className="h-3.5 w-3.5" />
-                <span>Tek Kişilik</span>
-              </button>
-            </div>
+          {/* Player Count (desktop only) & Campaign Mode selectors */}
+          <div className={`mt-4 sm:mt-5 grid grid-cols-1 ${!isMobile ? 'sm:grid-cols-2' : ''} gap-3`}>
+            {!isMobile && (
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/80 p-1 border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => onSelectPlayerCount(2)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    playerCount === 2
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>2 Kişilik</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectPlayerCount(1)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    playerCount === 1
+                      ? 'bg-cyan-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <User className="h-3.5 w-3.5" />
+                  <span>Tek Kişilik</span>
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/80 p-1 border border-slate-800">
               <button
@@ -164,11 +168,11 @@ export const GameOverlays: React.FC<GameOverlaysProps> = ({
             </div>
           </div>
 
-          {/* Separate Ball Costumes (P1 & P2) + 3D Theme Selector */}
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+          {/* Ball Costumes & 3D Theme Selector */}
+          <div className="mt-3.5 sm:mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-left">
             <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
               <div className="mb-2 flex items-center justify-between text-xs font-semibold text-cyan-400">
-                <span>1. Oyuncu Topu</span>
+                <span>{isMobile || playerCount === 1 ? 'Top Kostümü' : '1. Oyuncu Topu'}</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {SKIN_LIST.map((s) => (
@@ -193,7 +197,7 @@ export const GameOverlays: React.FC<GameOverlaysProps> = ({
               </div>
             </div>
 
-            {playerCount === 2 ? (
+            {!isMobile && playerCount === 2 ? (
               <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold text-orange-400">
                   <span>2. Oyuncu Topu</span>
@@ -285,7 +289,11 @@ export const GameOverlays: React.FC<GameOverlaysProps> = ({
 
           {/* Controls Summary */}
           <div className="mt-4 border-t border-slate-800 pt-3 text-xs text-slate-400">
-            {playerCount === 2 ? (
+            {isMobile ? (
+              <span>
+                Parmağını sağa ve sola kaydırarak raketi yönet · Ekrana dokunarak topu ve lazeri ateşle
+              </span>
+            ) : playerCount === 2 ? (
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
                 <span>
                   <strong className="text-cyan-400">1. Oyuncu:</strong> A / D veya Fare · W / Space (Fırlat &amp; Lazer)
